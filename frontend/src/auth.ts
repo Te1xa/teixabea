@@ -22,7 +22,7 @@ export async function authFetch(
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401) {
     clearToken();
-    throw new AuthError("Sua sessão expirou. Entre novamente com seu token.");
+    throw new AuthError("Sua sessão expirou. Entre novamente.");
   }
   return res;
 }
@@ -33,6 +33,14 @@ export async function fetchCurrentUser(): Promise<CurrentUser> {
 }
 
 export function logout(): void {
+  const token = getToken();
   clearToken();
+  // keepalive: o pedido termina mesmo com a troca de página.
+  if (token)
+    void fetch("/api/auth/logout", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      keepalive: true,
+    }).catch(() => undefined);
   window.location.replace("login.html");
 }

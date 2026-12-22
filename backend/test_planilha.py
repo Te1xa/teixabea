@@ -110,7 +110,7 @@ def test_errors_are_readable(raw, name, message):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "STORAGE", tmp_path)
-    user = main.User(name="Ana")
+    user = main.User(name="Ana", owner="Ana")
     main.app.dependency_overrides[main.current_user] = lambda: user
     yield TestClient(main.app)
     main.app.dependency_overrides.clear()

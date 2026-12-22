@@ -6,19 +6,104 @@ import {
   saveToken,
 } from "./auth.js";
 
-const form = document.getElementById("login-form") as HTMLFormElement;
-const input = document.getElementById("token-input") as HTMLInputElement;
-const submit = document.getElementById("submit-btn") as HTMLButtonElement;
-const toggle = document.getElementById("toggle-btn") as HTMLButtonElement;
-const errorBox = document.getElementById("login-error") as HTMLParagraphElement;
+type Mode = "login" | "register" | "token";
+
+const TEXT: Record<
+  Mode,
+  { title: string; lead: string; secret: string; submit: string; other: string }
+> = {
+  login: {
+    title: "Entrar",
+    lead: "Entre para abrir seu laboratório de dados.",
+    secret: "Senha",
+    submit: "Entrar",
+    other: "Não tem conta? Criar conta",
+  },
+  register: {
+    title: "Criar conta",
+    lead: "Escolha um login e uma senha de pelo menos 8 caracteres.",
+    secret: "Senha",
+    submit: "Criar conta",
+    other: "Já tem conta? Entrar",
+  },
+  token: {
+    title: "Entrar com token",
+    lead: "Cole o token de administrador.",
+    secret: "Token de acesso",
+    submit: "Entrar",
+    other: "Voltar para login e senha",
+  },
+};
+
+function $<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Elemento #${id} não encontrado`);
+  return el as T;
+}
+
+const form = $<HTMLFormElement>("login-form");
+const loginInput = $<HTMLInputElement>("login-input");
+const secretInput = $<HTMLInputElement>("secret-input");
+const confirmInput = $<HTMLInputElement>("confirm-input");
+const submit = $<HTMLButtonElement>("submit-btn");
+const toggle = $<HTMLButtonElement>("toggle-btn");
+const errorBox = $("login-error");
+
+let mode: Mode = "login";
 
 const goToApp = (): void => window.location.replace("pagina-principal.html");
 
-function showError(message: string): void {
+function showSecrets(show: boolean): void {
+  secretInput.type = confirmInput.type = show ? "text" : "password";
+  toggle.textContent = show ? "Ocultar" : "Mostrar";
+  toggle.setAttribute("aria-pressed", String(show));
+}
+
+function setMode(next: Mode): void {
+  mode = next;
+  const text = TEXT[mode];
+  $("login-title").textContent = text.title;
+  $("login-lead").textContent = text.lead;
+  $("secret-label").textContent = text.secret;
+  $("switch-btn").textContent = text.other;
+  submit.textContent = text.submit;
+  $("login-group").hidden = mode === "token";
+  $("confirm-group").hidden = mode !== "register";
+  $("token-hint").hidden = mode === "token";
+  secretInput.autocomplete =
+    mode === "register"
+      ? "new-password"
+      : mode === "login"
+        ? "current-password"
+        : "off";
+  secretInput.value = confirmInput.value = "";
+  showSecrets(false);
+  errorBox.hidden = true;
+}
+
+function showError(message: string, field: HTMLInputElement): void {
   errorBox.textContent = message;
   errorBox.hidden = false;
-  input.setAttribute("aria-invalid", "true");
+  field.focus();
 }
+
+async function requestToken(login: string, password: string): Promise<string> {
+  const res = await fetch(`/api/auth/${mode}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ login, password }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok)
+    throw new AuthError(
+      typeof body.detail === "string"
+        ? body.detail
+        : "Algo deu errado. Tente novamente.",
+    );
+  return body.token as string;
+}
+
+setMode("login");
 
 if (getToken()) {
   fetchCurrentUser()
@@ -26,35 +111,61 @@ if (getToken()) {
     .catch(() => clearToken());
 }
 
-toggle.addEventListener("click", () => {
-  const show = input.type === "password";
-  input.type = show ? "text" : "password";
-  toggle.textContent = show ? "Ocultar" : "Mostrar";
-  toggle.setAttribute("aria-pressed", String(show));
+toggle.addEventListener("click", () =>
+  showSecrets(secretInput.type === "password"),
+);
+$("switch-btn").addEventListener("click", () => {
+  setMode(mode === "login" ? "register" : "login");
+  loginInput.focus();
+});
+$("token-btn").addEventListener("click", () => {
+  setMode("token");
+  secretInput.focus();
 });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const token = input.value.trim();
   errorBox.hidden = true;
-  input.removeAttribute("aria-invalid");
-  if (!token) return showError("Cole o seu token de acesso.");
+  const login = loginInput.value.trim();
+  const secret = secretInput.value;
+
+  if (mode !== "token" && !login)
+    return showError("Digite o seu login.", loginInput);
+  if (!secret.trim())
+    return showError(
+      mode === "token" ? "Cole o seu token de acesso." : "Digite a sua senha.",
+      secretInput,
+    );
+  if (mode === "register" && secret.length < 8)
+    return showError("A senha precisa ter pelo menos 8 caracteres.", secretInput);
+  if (mode === "register" && secret !== confirmInput.value)
+    return showError("As duas senhas não são iguais.", confirmInput);
 
   submit.disabled = true;
-  submit.textContent = "Verificando…";
+  submit.textContent = "Aguarde…";
   try {
-    saveToken(token);
-    await fetchCurrentUser();
+    if (mode === "token") {
+      saveToken(secret.trim());
+      await fetchCurrentUser().catch((e: unknown) => {
+        clearToken();
+        throw e instanceof AuthError
+          ? new AuthError(
+              "Token inválido. Confira se copiou o token completo.",
+            )
+          : e;
+      });
+    } else {
+      saveToken(await requestToken(login, secret));
+    }
     goToApp();
   } catch (e) {
-    clearToken();
     showError(
       e instanceof AuthError
-        ? "Token inválido. Confira se copiou o token completo."
+        ? e.message
         : "Não foi possível conectar ao servidor. Tente novamente.",
+      secretInput,
     );
     submit.disabled = false;
-    submit.textContent = "Entrar";
-    input.focus();
+    submit.textContent = TEXT[mode].submit;
   }
 });

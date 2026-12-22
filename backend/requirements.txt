@@ -4,3 +4,5 @@ pandas>=2.1
 openpyxl>=3.1
 xlrd>=2.0
 python-multipart>=0.0.9
+PyMySQL[rsa]>=1.1
+python-dotenv>=1.0
