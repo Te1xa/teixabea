@@ -1,0 +1,11 @@
+{
+  "name": "teixabea",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p frontend",
+    "watch": "tsc -p frontend --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0"
+  }
+}

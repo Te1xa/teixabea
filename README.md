@@ -1,0 +1,68 @@
+# Teixa&Bea
+
+Envie uma planilha Excel e gere gráficos de barras, linhas ou setores.
+
+- **Front-end:** HTML + CSS + TypeScript (SVG puro, sem bibliotecas)
+- **Back-end:** Python, FastAPI e pandas
+
+## Estrutura
+
+```
+teixabea/
+├── package.json            # build do TypeScript
+├── backend/
+│   ├── main.py             # API + serve o front-end
+│   └── requirements.txt
+└── frontend/
+    ├── login.html              # tela de login (token)
+    ├── login.css
+    ├── pagina-principal.html   # laboratório de dados
+    ├── pagina-principal.css
+    ├── tsconfig.json
+    └── src/
+        ├── auth.ts             # token + cabeçalho Bearer (compartilhado)
+        ├── login.ts
+        └── pagina-principal.ts # tudo compila para frontend/dist/
+```
+
+## Como rodar
+
+```bash
+# 1) front-end
+npm install
+npm run build          # ou: npm run watch
+
+# 2) back-end
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload
+```
+
+Abra http://127.0.0.1:8000 (abre na tela de login).
+
+## Acesso por token
+
+Todas as rotas `/api/*` exigem `Authorization: Bearer <token>`.
+
+- Na **primeira execução** o servidor cria `backend/tokens.json` com um token de administrador e o mostra no terminal. Copie e cole na tela de login.
+- Para dar acesso a outra pessoa, edite `backend/tokens.json` e acrescente uma entrada:
+  ```json
+  { "token": "um-texto-longo-e-aleatorio", "name": "Beatriz", "role": "user" }
+  ```
+  Gere um token forte com `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+- `role: "user"` só enxerga os próprios conjuntos; `role: "admin"` enxerga todos.
+- Não compartilhe nem publique o `tokens.json` (já está no `.gitignore`). Em produção, use HTTPS.
+
+## API
+
+| Método | Rota | O que faz |
+|---|---|---|
+| GET | `/api/auth/me` | Valida o token e devolve o usuário |
+| GET | `/api/datasets` | Lista os conjuntos salvos |
+| POST | `/api/datasets` | Importa `.xlsx`, `.xls` ou `.csv` |
+| GET | `/api/datasets/{id}/rows` | Linhas do conjunto (máx. 1000) |
+| POST | `/api/datasets/{id}/chart` | Agrega: `{category, value, aggregation}` |
+| DELETE | `/api/datasets/{id}` | Exclui o conjunto |
+
+Os dados ficam em `backend/storage/` (um CSV + um JSON por conjunto).

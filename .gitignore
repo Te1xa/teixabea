@@ -1,0 +1,6 @@
+node_modules/
+frontend/dist/
+backend/storage/
+backend/tokens.json
+__pycache__/
+.venv/

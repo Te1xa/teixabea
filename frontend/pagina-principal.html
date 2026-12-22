@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Teixa&amp;Bea · Seus dados, outra perspectiva</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="pagina-principal.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 16 14" aria-hidden="true">
+          <rect x="1" y="7" width="2.4" height="6" rx="1" />
+          <rect x="5" y="4" width="2.4" height="9" rx="1" />
+          <rect x="9" y="6" width="2.4" height="7" rx="1" />
+          <rect x="13" y="1" width="2.4" height="12" rx="1" />
+        </svg>
+        <span class="brand-name">Teixa&amp;Bea</span>
+        <span class="brand-by"
+          >Feito por<br /><strong>Thiago e Beatriz</strong></span
+        >
+      </div>
+      <div class="user" id="user-box" hidden>
+        <span class="avatar" id="user-avatar" aria-hidden="true"></span>
+        <span class="user-name" id="user-name"></span>
+        <span class="badge" id="user-role" hidden>Admin</span>
+        <button
+          class="logout"
+          id="logout-btn"
+          type="button"
+          aria-label="Sair"
+          title="Sair"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Explore. Compare. Descubra.</p>
+          <h1>Seus dados, outra perspectiva.</h1>
+          <p class="lead">
+            Envie sua planilha Excel e receba os gráficos prontos.
+          </p>
+        </div>
+        <button class="btn btn-primary" id="import-btn" type="button">
+          + Importar Excel
+        </button>
+        <input
+          id="file-input"
+          type="file"
+          accept=".xlsx,.xls,.xlsm,.csv"
+          hidden
+        />
+      </section>
+
+      <section class="stats" aria-label="Resumo">
+        <div class="stat">
+          <span class="stat-label">Conjuntos de dados</span
+          ><strong id="stat-datasets">0</strong
+          ><span class="stat-note">Salvos na sua conta</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Linhas neste conjunto</span
+          ><strong id="stat-rows">0</strong
+          ><span class="stat-note" id="stat-sheet">Nenhum conjunto ativo</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Colunas numéricas</span
+          ><strong id="stat-numeric">0</strong
+          ><span class="stat-note">Disponíveis para soma e média</span>
+        </div>
+      </section>
+
+      <h2 class="section-title">Seu laboratório de dados</h2>
+
+      <section class="lab">
+        <aside class="panel config" id="config">
+          <h3>Configurar análise</h3>
+
+          <label for="dataset-select">Conjunto de dados</label>
+          <select id="dataset-select"></select>
+
+          <p class="eyebrow small">Tipo de visualização</p>
+          <div
+            class="viz-types"
+            role="radiogroup"
+            aria-label="Tipo de visualização"
+          >
+            <button
+              type="button"
+              class="viz active"
+              data-type="bar"
+              role="radio"
+              aria-checked="true"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M6 20V11M12 20V5M18 20v-7" /></svg
+              >Barras
+            </button>
+            <button
+              type="button"
+              class="viz"
+              data-type="line"
+              role="radio"
+              aria-checked="false"
+            >
+              <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9" /></svg
+              >Linhas
+            </button>
+            <button
+              type="button"
+              class="viz"
+              data-type="pie"
+              role="radio"
+              aria-checked="false"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M12 3a9 9 0 1 0 9 9h-9z" />
+                <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg
+              >Setores
+            </button>
+          </div>
+
+          <label for="category-select">Categoria (eixo X)</label>
+          <select id="category-select"></select>
+
+          <label for="agg-select">Agregação</label>
+          <select id="agg-select">
+            <option value="sum">Soma dos valores</option>
+            <option value="mean">Média dos valores</option>
+            <option value="count">Contagem</option>
+            <option value="min">Valor mínimo</option>
+            <option value="max">Valor máximo</option>
+          </select>
+
+          <label for="value-select">Valor (eixo Y)</label>
+          <select id="value-select"></select>
+
+          <button
+            class="btn btn-primary btn-block"
+            id="generate-btn"
+            type="button"
+          >
+            + Gerar gráfico
+          </button>
+          <button class="btn btn-ghost btn-block" id="delete-btn" type="button">
+            Excluir este conjunto
+          </button>
+          <p class="hint">
+            Categorias repetidas são agrupadas. Os dados originais não são
+            alterados.
+          </p>
+        </aside>
+
+        <section class="panel result">
+          <header class="result-head">
+            <div>
+              <span class="stat-label">Conjunto ativo</span
+              ><strong id="active-name">—</strong>
+            </div>
+            <div class="tabs" role="tablist">
+              <button
+                type="button"
+                class="tab active"
+                data-view="chart"
+                role="tab"
+                aria-selected="true"
+              >
+                Gráfico
+              </button>
+              <button
+                type="button"
+                class="tab"
+                data-view="data"
+                role="tab"
+                aria-selected="false"
+              >
+                Dados
+              </button>
+            </div>
+          </header>
+
+          <div id="chart-view">
+            <div class="chart-meta">
+              <strong id="chart-title"></strong><span id="chart-count"></span>
+            </div>
+            <div id="chart" class="chart"></div>
+            <p class="chart-foot" id="chart-foot"></p>
+            <details class="values">
+              <summary>Ver valores do gráfico em tabela</summary>
+              <div class="table-wrap"><table id="values-table"></table></div>
+            </details>
+          </div>
+
+          <div id="data-view" hidden>
+            <div class="table-wrap tall"><table id="data-table"></table></div>
+            <p class="chart-foot" id="data-foot"></p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Teixa&amp;Bea · Thiago e Beatriz</span
+      ><span>Excel entra. Insights saem.</span>
+    </footer>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="dist/pagina-principal.js"></script>
+  </body>
+</html>
