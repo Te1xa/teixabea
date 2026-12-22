@@ -12,7 +12,6 @@ ANA = {"login": "Ana", "password": "senha-da-ana"}
 
 @pytest.fixture
 def db(monkeypatch, tmp_path):
-    """Troca o MySQL por dicionários, com as mesmas funções de banco.py."""
     users, sessions = {}, {}
 
     def criar_usuario(login, senha_hash):

@@ -1,5 +1,3 @@
-"""Contas e sessões no MySQL. A configuração vem de backend/.env."""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,7 +36,7 @@ SCHEMA = (
 
 
 class BancoIndisponivel(Exception):
-    """O MySQL está desligado ou ainda não foi configurado."""
+    pass
 
 
 class LoginEmUso(Exception):

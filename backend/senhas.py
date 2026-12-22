@@ -1,5 +1,3 @@
-"""Hash de senhas com scrypt: a senha em si nunca é guardada."""
-
 import hashlib
 import hmac
 import secrets

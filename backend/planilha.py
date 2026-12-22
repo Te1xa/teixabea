@@ -1,5 +1,3 @@
-"""Leitura de planilhas (.xlsx, .xls, .csv), inclusive no formato brasileiro."""
-
 from __future__ import annotations
 
 import csv
@@ -27,7 +25,7 @@ MAX_DIGITS = 15
 
 
 class PlanilhaError(ValueError):
-    """Erro de leitura com mensagem pronta para mostrar na tela."""
+    pass
 
 
 def _is_empty(value: object) -> bool:
@@ -37,7 +35,6 @@ def _is_empty(value: object) -> bool:
 
 
 def _bare(text: str) -> tuple[str, bool]:
-    """Tira moeda, porcentagem, espaços e sinal. Devolve (dígitos, negativo)."""
     text = SPACES_RE.sub("", text).replace("−", "-")
     text, money = MONEY_RE.subn("", text, count=1)
     text = text.removesuffix("%")
@@ -65,7 +62,6 @@ def _to_number(bare: str, negative: bool, style: Style) -> int | float:
 
 
 def _column_style(bares: list[str]) -> Style | None:
-    """Formato que os próprios valores da coluna comprovam, se houver."""
     seen = [
         styles for b in bares if len(styles := _possible_styles(b)) == 1
     ]
@@ -76,11 +72,6 @@ def _column_style(bares: list[str]) -> Style | None:
 def convert_numbers(
     df: pd.DataFrame, default: Style
 ) -> tuple[pd.DataFrame, list[str]]:
-    """Converte em número as colunas de texto que só têm números.
-
-    Uma coluna com algum valor que não é número continua como texto, e isso
-    vira um aviso: nenhum dado é descartado em silêncio.
-    """
     df = df.copy()
     warnings: list[str] = []
     texts: dict[str, dict[object, tuple[str, bool]]] = {}
@@ -169,7 +160,6 @@ def _decode(raw: bytes) -> str:
 
 
 def _parse_csv(text: str, sep: str) -> list[tuple[int, list[str]]]:
-    """Linhas não vazias do CSV, cada uma com o número da linha no arquivo."""
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=sep)
     return [
         (reader.line_num, row) for row in reader if any(cell.strip() for cell in row)
@@ -177,7 +167,6 @@ def _parse_csv(text: str, sep: str) -> list[tuple[int, list[str]]]:
 
 
 def _find_separator(text: str) -> str:
-    """Separador com que mais linhas têm o mesmo número de colunas do cabeçalho."""
     sample = "\n".join(text.splitlines()[:50])
 
     def score(sep: str) -> tuple[float, int]:
@@ -251,7 +240,6 @@ def _unique_names(columns: list[object]) -> list[str]:
 def read_spreadsheet(
     file: BinaryIO, filename: str
 ) -> tuple[pd.DataFrame, str, list[str]]:
-    """Devolve (dados, nome da aba, avisos)."""
     suffix = Path(filename).suffix.lower()
     if suffix not in (".xlsx", ".xlsm", ".xls", ".csv"):
         raise PlanilhaError("Envie um arquivo .xlsx, .xls ou .csv.")

@@ -1,7 +1,5 @@
-"""Cria o banco do site no MySQL. Pode ser executado de novo sem perder contas.
-
-Pede a senha do root no terminal (ela não é guardada), cria um usuário só para
-o site, com senha aleatória, e grava essa senha em backend/.env.
+"""
+Senha: Teixa
 """
 
 import secrets
