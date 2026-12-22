@@ -34,8 +34,6 @@ app = FastAPI(title="Teixa&Bea")
 class User(BaseModel):
     name: str
     role: Literal["admin", "user"] = "user"
-    # Dono gravado nos conjuntos. Contas usam o id, para que ninguém veja os
-    # dados de outra pessoa ao se cadastrar com o nome dela.
     owner: str = Field(exclude=True)
 
 
@@ -166,7 +164,6 @@ def get_meta(dataset_id: str, user: User) -> dict:
 
 def load_df(dataset_id: str, user: User) -> pd.DataFrame:
     meta = get_meta(dataset_id, user)
-    # Sem isto o pandas transformaria de novo em número um CEP como 01310.
     text_columns = {
         c: str for c in meta["columns"] if c not in meta["numeric_columns"]
     }

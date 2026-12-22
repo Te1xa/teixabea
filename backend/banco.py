@@ -73,7 +73,6 @@ def _cursor() -> Iterator[DictCursor]:
 
 
 def _hash_token(token: str) -> str:
-    # O token é longo e aleatório, então um SHA-256 basta para guardá-lo.
     return hashlib.sha256(token.encode()).hexdigest()
 
 

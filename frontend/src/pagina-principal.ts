@@ -48,7 +48,6 @@ const PALETTE = [
   "#d9a0c8",
 ];
 const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
-// Sem ponto de milhar: na tabela, uma coluna de anos não pode virar 2.024.
 const cellFmt = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 10,
   useGrouping: false,

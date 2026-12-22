@@ -97,7 +97,6 @@ def test_invalid_registration(client, bad):
 
 
 def test_accounts_only_see_their_own_data(client):
-    # O dono do token também se chama "ana": o nome igual não pode dar acesso.
     ana = client.post("/api/auth/register", json=ANA).json()["token"]
     bia = client.post("/api/auth/register", json={**ANA, "login": "bia"}).json()["token"]
     ids = {}

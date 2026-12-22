@@ -21,6 +21,4 @@ def conferir(senha: str, guardado: str) -> bool:
     calculado = _scrypt(senha, bytes.fromhex(salt), int(n), int(r), int(p))
     return hmac.compare_digest(calculado.hex(), esperado)
 
-
-# Conferido quando o login não existe, para a resposta demorar o mesmo tempo.
 HASH_FALSO = gerar_hash(secrets.token_hex(16))

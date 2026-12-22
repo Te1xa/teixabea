@@ -35,7 +35,6 @@ export async function fetchCurrentUser(): Promise<CurrentUser> {
 export function logout(): void {
   const token = getToken();
   clearToken();
-  // keepalive: o pedido termina mesmo com a troca de página.
   if (token)
     void fetch("/api/auth/logout", {
       method: "POST",

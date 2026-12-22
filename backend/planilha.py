@@ -21,11 +21,9 @@ NUMBER_RE = {
     "br": re.compile(r"(\d+|\d{1,3}(\.\d{3})+)(,\d+)?"),
     "us": re.compile(r"(\d+|\d{1,3}(,\d{3})+)(\.\d+)?"),
 }
-# "1.234" ou "1,234": pode ser mil e duzentos ou um vírgula dois.
 AMBIGUOUS_RE = re.compile(r"[1-9]\d{0,2}[.,]\d{3}")
-# 01310, 007: código, CEP ou CPF, em que o zero à esquerda importa.
 CODE_RE = re.compile(r"0\d+")
-MAX_DIGITS = 15  # acima disso um número de ponto flutuante perde dígitos
+MAX_DIGITS = 15
 
 
 class PlanilhaError(ValueError):
@@ -50,7 +48,7 @@ def _bare(text: str) -> tuple[str, bool]:
         text, negative = text[1:], True
     elif text.startswith("+"):
         text = text[1:]
-    if money and text == "" and negative:  # "R$ -" é zero no formato contábil
+    if money and text == "" and negative:
         return "0", False
     return text, negative
 
@@ -167,7 +165,6 @@ def _decode(raw: bytes) -> str:
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        # O Excel em português salva CSV em Windows-1252.
         return raw.decode("cp1252", errors="replace")
 
 
@@ -224,7 +221,6 @@ def _read_excel(raw: bytes) -> tuple[pd.DataFrame, str]:
     try:
         excel = pd.ExcelFile(io.BytesIO(raw))
         sheet = str(excel.sheet_names[0])
-        # Com dtype=object o texto "01310" não perde o zero à esquerda.
         df = pd.read_excel(
             excel,
             sheet_name=sheet,
