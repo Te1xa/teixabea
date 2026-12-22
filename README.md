@@ -12,6 +12,8 @@ teixabea/
 ├── package.json            # build do TypeScript
 ├── backend/
 │   ├── main.py             # API + serve o front-end
+│   ├── planilha.py         # leitura de Excel/CSV e números brasileiros
+│   ├── test_planilha.py    # testes da leitura
 │   └── requirements.txt
 └── frontend/
     ├── login.html              # tela de login (token)
@@ -40,6 +42,16 @@ uvicorn main:app --reload
 ```
 
 Abra http://127.0.0.1:8000 (abre na tela de login).
+
+Para rodar os testes: `pip install pytest httpx` e, dentro de `backend/`, `pytest`.
+
+## Formatos de número aceitos
+
+- `1.234,56`, `R$ 1.234,56`, `-10,5`, `(10,50)` e `12,5%` (vira 12,5), além do formato americano `1,234.56`. O formato é decidido coluna por coluna.
+- CSV com `;`, `,`, tabulação ou `|`, em UTF-8 ou no Windows-1252 do Excel.
+- Colunas com zero à esquerda (CEP, CPF, códigos) continuam como texto.
+- `1.234` sozinho é ambíguo: vale 1234, exceto em CSV separado por vírgula, onde vale 1,234. Nesse caso o site mostra um aviso para conferir.
+- Uma coluna com algum texto no meio dos números fica como texto, e o site avisa qual valor atrapalhou.
 
 ## Acesso por token
 
