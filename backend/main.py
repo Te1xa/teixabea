@@ -14,6 +14,8 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from planilha import PlanilhaError, read_spreadsheet
+
 BASE_DIR = Path(__file__).resolve().parent
 STORAGE = BASE_DIR / "storage"
 STORAGE.mkdir(exist_ok=True)
@@ -86,35 +88,20 @@ def get_meta(dataset_id: str, user: User) -> dict:
 
 
 def load_df(dataset_id: str, user: User) -> pd.DataFrame:
-    get_meta(dataset_id, user)
-    return pd.read_csv(_csv(dataset_id))
+    meta = get_meta(dataset_id, user)
+    # Sem isto o pandas transformaria de novo em número um CEP como 01310.
+    text_columns = {
+        c: str for c in meta["columns"] if c not in meta["numeric_columns"]
+    }
+    return pd.read_csv(
+        _csv(dataset_id), dtype=text_columns, keep_default_na=False, na_values=[""]
+    )
 
 
-def read_upload(file: UploadFile) -> tuple[pd.DataFrame, str]:
-    filename = file.filename or "planilha"
-    suffix = Path(filename).suffix.lower()
-    try:
-        if suffix in (".xlsx", ".xlsm", ".xls"):
-            excel = pd.ExcelFile(file.file)
-            sheet = str(excel.sheet_names[0])
-            df = excel.parse(sheet)
-        elif suffix == ".csv":
-            df = pd.read_csv(file.file, sep=None, engine="python")
-            sheet = filename
-        else:
-            raise HTTPException(400, "Envie um arquivo .xlsx, .xls ou .csv.")
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            400, f"Não foi possível ler a planilha: {exc}"
-        ) from exc
-
-    df = df.dropna(how="all").dropna(axis=1, how="all")
-    df.columns = [str(c).strip() for c in df.columns]
-    if df.empty:
-        raise HTTPException(400, "A planilha não tem dados.")
-    return df, sheet
+def _label(value: object) -> str:
+    if isinstance(value, float):
+        return f"{value:.15g}".replace(".", ",")
+    return str(value)
 
 
 @app.get("/api/datasets")
@@ -132,7 +119,10 @@ def list_datasets(user: User = Depends(current_user)) -> list[dict]:
 def create_dataset(
     file: UploadFile = File(...), user: User = Depends(current_user)
 ) -> dict:
-    df, sheet = read_upload(file)
+    try:
+        df, sheet, warnings = read_spreadsheet(file.file, file.filename or "")
+    except PlanilhaError as exc:
+        raise HTTPException(400, str(exc)) from exc
     dataset_id = uuid.uuid4().hex
     meta = {
         "id": dataset_id,
@@ -150,7 +140,7 @@ def create_dataset(
     _meta(dataset_id).write_text(
         json.dumps(meta, ensure_ascii=False), encoding="utf-8"
     )
-    return meta
+    return {**meta, "warnings": warnings}
 
 
 @app.get("/api/datasets/{dataset_id}/rows")
@@ -191,7 +181,7 @@ def build_chart(
         req.aggregation
     )
     return {
-        "labels": [str(label) for label in grouped.index],
+        "labels": [_label(label) for label in grouped.index],
         "values": [
             round(float(v), 4) if pd.notna(v) else 0.0 for v in grouped.values
         ],
