@@ -9,10 +9,14 @@ from pathlib import Path
 from typing import Literal
 
 import pandas as pd
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+import banco
+import senhas
+from planilha import PlanilhaError, read_spreadsheet
 
 BASE_DIR = Path(__file__).resolve().parent
 STORAGE = BASE_DIR / "storage"
@@ -21,6 +25,7 @@ FRONTEND = BASE_DIR.parent / "frontend"
 TOKENS_FILE = BASE_DIR / "tokens.json"
 
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
+LOGIN_RE = re.compile(r"[a-z0-9._@-]{3,60}")
 Aggregation = Literal["sum", "mean", "count", "min", "max"]
 
 app = FastAPI(title="Teixa&Bea")
@@ -29,6 +34,25 @@ app = FastAPI(title="Teixa&Bea")
 class User(BaseModel):
     name: str
     role: Literal["admin", "user"] = "user"
+    owner: str = Field(exclude=True)
+
+
+class Credentials(BaseModel):
+    login: str
+    password: str
+
+
+class Session(BaseModel):
+    token: str
+
+
+@app.exception_handler(banco.BancoIndisponivel)
+def database_unavailable(_: Request, exc: banco.BancoIndisponivel) -> JSONResponse:
+    print(f"MySQL indisponível: {exc}")
+    return JSONResponse(
+        {"detail": "O banco de dados está fora do ar. Tente de novo em instantes."},
+        status_code=503,
+    )
 
 
 def load_tokens() -> list[dict]:
@@ -48,16 +72,69 @@ def load_tokens() -> list[dict]:
     return json.loads(TOKENS_FILE.read_text(encoding="utf-8"))
 
 
-def current_user(authorization: str | None = Header(default=None)) -> User:
+AUTH_HEADERS = {"WWW-Authenticate": "Bearer"}
+
+
+def bearer_token(authorization: str | None = Header(default=None)) -> str:
     scheme, _, token = (authorization or "").partition(" ")
     token = token.strip()
-    headers = {"WWW-Authenticate": "Bearer"}
     if scheme.lower() != "bearer" or not token:
-        raise HTTPException(401, "Token de acesso ausente.", headers=headers)
+        raise HTTPException(401, "Token de acesso ausente.", headers=AUTH_HEADERS)
+    return token
+
+
+def current_user(token: str = Depends(bearer_token)) -> User:
     for entry in load_tokens():
         if hmac.compare_digest(str(entry["token"]).encode(), token.encode()):
-            return User(name=entry["name"], role=entry.get("role", "user"))
-    raise HTTPException(401, "Token inválido.", headers=headers)
+            return User(
+                name=entry["name"],
+                role=entry.get("role", "user"),
+                owner=entry["name"],
+            )
+    account = banco.usuario_da_sessao(token)
+    if account:
+        return User(name=account["login"], owner=f"conta:{account['id']}")
+    raise HTTPException(401, "Token inválido.", headers=AUTH_HEADERS)
+
+
+def new_session(user_id: int) -> Session:
+    token = secrets.token_urlsafe(32)
+    banco.criar_sessao(user_id, token)
+    return Session(token=token)
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(data: Credentials) -> Session:
+    login = data.login.strip().lower()
+    if not LOGIN_RE.fullmatch(login):
+        raise HTTPException(
+            400,
+            "O login precisa ter de 3 a 60 caracteres: letras sem acento, "
+            "números, ponto, hífen, _ ou @.",
+        )
+    if not 8 <= len(data.password) <= 128:
+        raise HTTPException(400, "A senha precisa ter de 8 a 128 caracteres.")
+    try:
+        user_id = banco.criar_usuario(login, senhas.gerar_hash(data.password))
+    except banco.LoginEmUso as exc:
+        raise HTTPException(409, "Esse login já está em uso.") from exc
+    return new_session(user_id)
+
+
+@app.post("/api/auth/login")
+def login(data: Credentials) -> Session:
+    account = banco.buscar_usuario(data.login.strip().lower())
+    stored = account["senha_hash"] if account else senhas.HASH_FALSO
+    valid = len(data.password) <= 128 and senhas.conferir(data.password, stored)
+    if not account or not valid:
+        raise HTTPException(401, "Login ou senha incorretos.")
+    return new_session(account["id"])
+
+
+@app.post("/api/auth/logout")
+def logout(token: str = Depends(bearer_token)) -> dict:
+    banco.apagar_sessao(token)
+    return {"ok": True}
 
 
 @app.get("/api/auth/me")
@@ -80,41 +157,25 @@ def get_meta(dataset_id: str, user: User) -> dict:
     if not path.exists():
         raise HTTPException(404, "Conjunto de dados não encontrado.")
     meta = json.loads(path.read_text(encoding="utf-8"))
-    if user.role != "admin" and meta.get("owner") != user.name:
+    if user.role != "admin" and meta.get("owner") != user.owner:
         raise HTTPException(404, "Conjunto de dados não encontrado.")
     return meta
 
 
 def load_df(dataset_id: str, user: User) -> pd.DataFrame:
-    get_meta(dataset_id, user)
-    return pd.read_csv(_csv(dataset_id))
+    meta = get_meta(dataset_id, user)
+    text_columns = {
+        c: str for c in meta["columns"] if c not in meta["numeric_columns"]
+    }
+    return pd.read_csv(
+        _csv(dataset_id), dtype=text_columns, keep_default_na=False, na_values=[""]
+    )
 
 
-def read_upload(file: UploadFile) -> tuple[pd.DataFrame, str]:
-    filename = file.filename or "planilha"
-    suffix = Path(filename).suffix.lower()
-    try:
-        if suffix in (".xlsx", ".xlsm", ".xls"):
-            excel = pd.ExcelFile(file.file)
-            sheet = str(excel.sheet_names[0])
-            df = excel.parse(sheet)
-        elif suffix == ".csv":
-            df = pd.read_csv(file.file, sep=None, engine="python")
-            sheet = filename
-        else:
-            raise HTTPException(400, "Envie um arquivo .xlsx, .xls ou .csv.")
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(
-            400, f"Não foi possível ler a planilha: {exc}"
-        ) from exc
-
-    df = df.dropna(how="all").dropna(axis=1, how="all")
-    df.columns = [str(c).strip() for c in df.columns]
-    if df.empty:
-        raise HTTPException(400, "A planilha não tem dados.")
-    return df, sheet
+def _label(value: object) -> str:
+    if isinstance(value, float):
+        return f"{value:.15g}".replace(".", ",")
+    return str(value)
 
 
 @app.get("/api/datasets")
@@ -124,7 +185,7 @@ def list_datasets(user: User = Depends(current_user)) -> list[dict]:
         for p in STORAGE.glob("*.json")
     ]
     if user.role != "admin":
-        metas = [m for m in metas if m.get("owner") == user.name]
+        metas = [m for m in metas if m.get("owner") == user.owner]
     return sorted(metas, key=lambda m: m["created_at"], reverse=True)
 
 
@@ -132,11 +193,14 @@ def list_datasets(user: User = Depends(current_user)) -> list[dict]:
 def create_dataset(
     file: UploadFile = File(...), user: User = Depends(current_user)
 ) -> dict:
-    df, sheet = read_upload(file)
+    try:
+        df, sheet, warnings = read_spreadsheet(file.file, file.filename or "")
+    except PlanilhaError as exc:
+        raise HTTPException(400, str(exc)) from exc
     dataset_id = uuid.uuid4().hex
     meta = {
         "id": dataset_id,
-        "owner": user.name,
+        "owner": user.owner,
         "name": Path(file.filename or "planilha").stem,
         "sheet": sheet,
         "rows": int(len(df)),
@@ -150,7 +214,7 @@ def create_dataset(
     _meta(dataset_id).write_text(
         json.dumps(meta, ensure_ascii=False), encoding="utf-8"
     )
-    return meta
+    return {**meta, "warnings": warnings}
 
 
 @app.get("/api/datasets/{dataset_id}/rows")
@@ -191,7 +255,7 @@ def build_chart(
         req.aggregation
     )
     return {
-        "labels": [str(label) for label in grouped.index],
+        "labels": [_label(label) for label in grouped.index],
         "values": [
             round(float(v), 4) if pd.notna(v) else 0.0 for v in grouped.values
         ],

@@ -32,31 +32,52 @@
       <section class="login panel" aria-labelledby="login-title">
         <p class="eyebrow">Explore. Compare. Descubra.</p>
         <h1 id="login-title">Entrar</h1>
-        <p class="lead">
-          Use o token de acesso que você recebeu para abrir seu laboratório de
-          dados.
-        </p>
+        <p id="login-lead" class="lead"></p>
 
         <form id="login-form" novalidate>
-          <label for="token-input">Token de acesso</label>
-          <div class="field">
-            <input
-              id="token-input"
-              type="password"
-              autocomplete="current-password"
-              spellcheck="false"
-              autocapitalize="off"
-              placeholder="Cole seu token aqui"
-              autofocus
-            />
-            <button
-              id="toggle-btn"
-              class="field-btn"
-              type="button"
-              aria-pressed="false"
-            >
-              Mostrar
-            </button>
+          <div id="login-group" class="group">
+            <label for="login-input">Login</label>
+            <div class="field">
+              <input
+                id="login-input"
+                type="text"
+                autocomplete="username"
+                spellcheck="false"
+                autocapitalize="off"
+                maxlength="60"
+                autofocus
+              />
+            </div>
+          </div>
+          <div class="group">
+            <label id="secret-label" for="secret-input">Senha</label>
+            <div class="field">
+              <input
+                id="secret-input"
+                type="password"
+                autocomplete="current-password"
+                spellcheck="false"
+                autocapitalize="off"
+              />
+              <button
+                id="toggle-btn"
+                class="field-btn"
+                type="button"
+                aria-pressed="false"
+              >
+                Mostrar
+              </button>
+            </div>
+          </div>
+          <div id="confirm-group" class="group" hidden>
+            <label for="confirm-input">Repita a senha</label>
+            <div class="field">
+              <input
+                id="confirm-input"
+                type="password"
+                autocomplete="new-password"
+              />
+            </div>
           </div>
           <p id="login-error" class="error" role="alert" hidden></p>
           <button
@@ -69,7 +90,12 @@
         </form>
 
         <p class="hint">
-          Não tem um token? Peça para quem administra o Teixa&amp;Bea.
+          <button id="switch-btn" class="link" type="button"></button>
+        </p>
+        <p id="token-hint" class="hint">
+          <button id="token-btn" class="link link-muted" type="button">
+            Entrar com token de administrador
+          </button>
         </p>
       </section>
     </main>

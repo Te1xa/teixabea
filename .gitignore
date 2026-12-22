@@ -4,3 +4,4 @@ backend/storage/
 backend/tokens.json
 __pycache__/
 .venv/
+backend/.env

@@ -14,6 +14,9 @@ interface DatasetMeta {
   columns: string[];
   numeric_columns: string[];
 }
+interface ImportResult extends DatasetMeta {
+  warnings: string[];
+}
 interface ChartResult {
   labels: string[];
   values: number[];
@@ -45,6 +48,12 @@ const PALETTE = [
   "#d9a0c8",
 ];
 const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+const cellFmt = new Intl.NumberFormat("pt-BR", {
+  maximumFractionDigits: 10,
+  useGrouping: false,
+});
+const cell = (v: unknown): string =>
+  esc(typeof v === "number" ? cellFmt.format(v) : v);
 
 const state = {
   datasets: [] as DatasetMeta[],
@@ -68,7 +77,12 @@ const esc = (s: unknown): string =>
   );
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await authFetch(url, init);
+  const res = await authFetch(url, init).catch((e: unknown) => {
+    if (e instanceof AuthError) throw e;
+    throw new Error(
+      "Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.",
+    );
+  });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(
@@ -89,6 +103,22 @@ function toast(message: string, ok = false): void {
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => (el.hidden = true), 4000);
 }
+
+function showNotice(
+  kind: "error" | "warning",
+  title: string,
+  messages: string[],
+): void {
+  $("notice").className = kind === "warning" ? "notice warning" : "notice";
+  $("notice-title").textContent = title;
+  $("notice-list").innerHTML = messages
+    .map((m) => `<li>${esc(m)}</li>`)
+    .join("");
+  $("notice").hidden = false;
+}
+const hideNotice = (): void => {
+  $("notice").hidden = true;
+};
 
 function handleError(e: unknown): void {
   if (e instanceof AuthError) return logout();
@@ -288,9 +318,12 @@ function renderChart(): void {
   const c = state.chart;
   const host = $("chart");
   if (!c || c.labels.length === 0) {
-    const message = active()
-      ? "Escolha as colunas e clique em “Gerar gráfico”."
-      : "Importe uma planilha Excel para começar.";
+    const ds = active();
+    const message = !ds
+      ? "Importe uma planilha Excel para começar."
+      : ds.numeric_columns.length === 0
+        ? "Esta planilha não tem nenhuma coluna só com números, então não há o que somar no gráfico. Veja o conteúdo na aba “Dados”."
+        : "Escolha as colunas e clique em “Gerar gráfico”.";
     host.innerHTML = `<p class="empty">${message}</p>`;
     for (const id of ["chart-title", "chart-count", "chart-foot"])
       $(id).textContent = "";
@@ -332,7 +365,7 @@ async function renderData(): Promise<void> {
     data.rows
       .map(
         (r) =>
-          `<tr>${data.columns.map((c) => `<td>${esc(r[c])}</td>`).join("")}</tr>`,
+          `<tr>${data.columns.map((c) => `<td>${cell(r[c])}</td>`).join("")}</tr>`,
       )
       .join("") +
     `</tbody>`;
@@ -369,7 +402,11 @@ async function selectDataset(id: string | null): Promise<void> {
   renderDatasetControls();
   renderChart();
   await generateChart();
-  await renderData();
+  try {
+    await renderData();
+  } catch (e) {
+    handleError(e);
+  }
 }
 
 async function loadDatasets(preferId?: string): Promise<void> {
@@ -382,17 +419,34 @@ async function loadDatasets(preferId?: string): Promise<void> {
 }
 
 async function importFile(file: File): Promise<void> {
+  const button = $<HTMLButtonElement>("import-btn");
+  const label = button.textContent;
   const form = new FormData();
   form.append("file", file);
+  hideNotice();
+  button.disabled = true;
+  button.textContent = "Importando…";
   try {
-    const meta = await api<DatasetMeta>("/api/datasets", {
+    const meta = await api<ImportResult>("/api/datasets", {
       method: "POST",
       body: form,
     });
     await loadDatasets(meta.id);
     toast(`“${meta.name}” importado.`, true);
+    if (meta.warnings.length)
+      showNotice(
+        "warning",
+        `“${meta.name}” foi importado, mas confira:`,
+        meta.warnings,
+      );
   } catch (e) {
-    handleError(e);
+    if (e instanceof AuthError) return logout();
+    showNotice("error", `Não foi possível importar “${file.name}”.`, [
+      (e as Error).message,
+    ]);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
   }
 }
 
@@ -407,6 +461,7 @@ async function deleteActive(): Promise<void> {
     return;
   try {
     await api(`/api/datasets/${ds.id}`, { method: "DELETE" });
+    hideNotice();
     state.activeId = null;
     await loadDatasets();
     toast("Conjunto excluído.", true);
@@ -424,10 +479,12 @@ function bind(): void {
     fileInput.value = "";
   });
 
-  $("dataset-select").addEventListener(
-    "change",
-    (e) => void selectDataset((e.target as HTMLSelectElement).value),
-  );
+  $("notice-close").addEventListener("click", hideNotice);
+
+  $("dataset-select").addEventListener("change", (e) => {
+    hideNotice();
+    void selectDataset((e.target as HTMLSelectElement).value);
+  });
   $("generate-btn").addEventListener("click", () => void generateChart());
   $("delete-btn").addEventListener("click", () => void deleteActive());
 

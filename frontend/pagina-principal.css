@@ -187,6 +187,49 @@ h1 {
   cursor: not-allowed;
 }
 
+.notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 24px;
+  padding: 14px 18px;
+  font-size: 13px;
+  color: #ffd9d2;
+  background: #2a1612;
+  border: 1px solid #6b2f25;
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.notice.warning {
+  color: #f5e9b0;
+  background: #252010;
+  border-color: #6b5c25;
+}
+.notice[hidden] {
+  display: none;
+}
+.notice strong {
+  font-weight: 600;
+}
+.notice ul {
+  list-style: none;
+  padding: 0;
+}
+.notice li {
+  margin-top: 4px;
+}
+.notice-close {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px;
+  cursor: pointer;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
